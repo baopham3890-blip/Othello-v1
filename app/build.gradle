@@ -18,6 +18,7 @@ android {
         }
         externalNativeBuild {
             cmake {
+            version \"3.25.2\"
                 arguments "-DCROSS_COMPILE=ON",
                           "-DHAS_ARM_PROCESSOR=ON",
                           "-DHAS_NO_AVX2=ON",
