@@ -43,6 +43,14 @@ jobs:
         with:
           gradle-version: '8.5'
 
+      - name: Install CMake 3.25.2 into Android SDK
+        run: |
+          VER=3.25.2
+          DEST=/usr/local/lib/android/sdk/cmake/$VER
+          curl -fsSL https://github.com/Kitware/CMake/releases/download/v$VER/cmake-$VER-linux-x86_64.tar.gz -o /tmp/cmake.tar.gz
+          mkdir -p "$DEST"
+          tar -xzf /tmp/cmake.tar.gz -C "$DEST" --strip-components=1
+          "$DEST/bin/cmake" --version
       - name: Build Debug & Release APKs
         run: gradle assembleDebug assembleRelease
 
