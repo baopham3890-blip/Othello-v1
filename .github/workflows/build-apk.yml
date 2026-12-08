@@ -1,0 +1,62 @@
+name: Build Egaroucid 8x8 Mobile APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main, master ]
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Fetch Egaroucid Source & Engine Resources
+        run: |
+          rm -rf external/Egaroucid
+          git clone --depth 1 https://github.com/Nyanyan/Egaroucid.git external/Egaroucid
+          mkdir -p app/src/main/assets/engine
+          if [ -d "external/Egaroucid/app_resources/engine" ]; then
+            cp -rv external/Egaroucid/app_resources/engine/* app/src/main/assets/engine/ || true
+          fi
+          if [ -d "external/Egaroucid/bin/resources" ]; then
+            cp -rv external/Egaroucid/bin/resources/* app/src/main/assets/engine/ || true
+          fi
+          python3 .github/fetch_egaroucid_resources.py
+          ls -lh app/src/main/assets/engine/
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Install Android SDK, NDK, and CMake
+        run: |
+          SDKM=$(command -v sdkmanager || find "$ANDROID_HOME" -name sdkmanager -type f 2>/dev/null | head -n 1)
+          yes | "$SDKM" --licenses >/dev/null || true
+          "$SDKM" "ndk;25.1.8937393" "cmake;3.22.1" "platforms;android-34" "build-tools;34.0.0"
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.5'
+
+      - name: Build Debug & Release APKs
+        run: gradle assembleDebug assembleRelease
+
+      - name: Sign Release APK
+        run: |
+          mkdir -p dist
+          cp app/build/outputs/apk/debug/app-debug.apk dist/EgaroucidMobile-debug.apk
+          BT="$ANDROID_HOME/build-tools/34.0.0"
+          keytool -genkey -v -keystore release.jks -alias egaroucid -keyalg RSA -keysize 2048 -validity 10000 -storepass egaroucid123 -keypass egaroucid123 -dname "CN=EgaroucidMobile,O=Othello,C=VN"
+          "$BT/zipalign" -p -f 4 app/build/outputs/apk/release/app-release-unsigned.apk app-release-aligned.apk
+          "$BT/apksigner" sign --ks release.jks --ks-key-alias egaroucid --ks-pass pass:egaroucid123 --key-pass pass:egaroucid123 --out dist/EgaroucidMobile-release-signed.apk app-release-aligned.apk
+
+      - name: Upload APK Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: EgaroucidMobile-apk
+          path: dist/
